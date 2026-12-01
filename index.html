@@ -514,6 +514,8 @@ function showResults(totalMs) {
       '</div>' +
     '</div>' +
 
+    underwaterCardHTML() +
+
     '<div class="card">' +
       '<h2>Stroke rate (SPM) by length</h2>' +
       '<div id="chart-wrap"><canvas id="spm-chart" role="img" aria-label="Line chart of strokes per minute by length. Values: ' + spmVals.join(', ') + '">SPM data: ' + spmVals.join(', ') + '</canvas></div>' +
@@ -572,6 +574,59 @@ function showResults(totalMs) {
   }, 150);
 }
 
+// ---- Underwater distance & distance per stroke (25s and 50s) ----
+function poolLength() { return course === 'LCM' ? 50 : 25; }
+function unitLbl() { return course === 'LCM' ? 'm' : 'yd'; }
+
+function underwaterCardHTML() {
+  if (dist !== 25 && dist !== 50) return '';
+  var inputs = lengths.map(function(l, i) {
+    var lbl = 'Length ' + l.length + (i === 0 ? ' (off the start)' : ' (off the turn)');
+    return '<div class="setup-row" style="margin-bottom:.5rem">' +
+      '<label for="uw-' + i + '">' + lbl + ' &mdash; underwater ' + unitLbl() + '</label>' +
+      '<input type="number" inputmode="decimal" min="0" max="' + poolLength() + '" step="0.5" id="uw-' + i + '" ' +
+        'placeholder="e.g. 10" oninput="updateDPS()" ' +
+        'style="padding:8px 12px;border-radius:var(--radius);border:0.5px solid var(--border2);background:var(--bg);color:var(--text);font-size:14px;height:40px;font-family:inherit;width:100%">' +
+    '</div>';
+  }).join('');
+  return '<div class="card">' +
+    '<h2>Underwater distance</h2>' +
+    inputs +
+    '<div id="dps-out" style="margin-top:.75rem;font-size:14px;color:var(--text2)">Enter underwater distance to see distance per stroke.</div>' +
+  '</div>';
+}
+
+function updateDPS() {
+  var pool = poolLength(), u = unitLbl();
+  var totalSwim = 0, totalStrokes = 0, parts = [], problems = [];
+  lengths.forEach(function(l, i) {
+    l.uwDist = null; l.dps = null;
+    var el = document.getElementById('uw-' + i);
+    if (!el || el.value.trim() === '') return;
+    var uw = parseFloat(el.value);
+    if (isNaN(uw) || uw < 0 || uw >= pool) { problems.push('Length ' + l.length + ': enter 0 to ' + pool); return; }
+    l.uwDist = uw;
+    if (!l.strokes) { problems.push('Length ' + l.length + ': no strokes recorded'); return; }
+    var swim = pool - uw;
+    l.dps = swim / l.strokes;
+    totalSwim += swim; totalStrokes += l.strokes;
+    if (lengths.length > 1) parts.push('Length ' + l.length + ': ' + l.dps.toFixed(2) + ' ' + u + '/stroke');
+  });
+  var out = document.getElementById('dps-out');
+  var html = '';
+  if (totalStrokes > 0) {
+    html += '<div style="font-size:12px">Average distance per stroke</div>' +
+      '<div style="font-size:32px;font-weight:500;color:var(--text);font-variant-numeric:tabular-nums">' +
+      (totalSwim / totalStrokes).toFixed(2) + ' ' + u + '</div>' +
+      '<div style="font-size:12px">' + totalSwim.toFixed(1) + ' ' + u + ' swum on top &divide; ' + totalStrokes + ' strokes</div>';
+    if (parts.length) html += '<div style="margin-top:.5rem">' + parts.join('<br>') + '</div>';
+  } else if (!problems.length) {
+    html = 'Enter underwater distance to see distance per stroke.';
+  }
+  if (problems.length) html += '<div style="margin-top:.5rem;color:var(--red,#c0392b)">' + problems.join('<br>') + '</div>';
+  out.innerHTML = html;
+}
+
 function buildCSV() {
   var swimmer = document.getElementById('swimmer-name').value.trim() || 'Swimmer';
   var stroke = document.getElementById('sel-stroke').value;
@@ -584,8 +639,9 @@ function buildCSV() {
     'Event,' + event,
     'Date,' + now,
     '',
-    'Length,Split,Cumulative,Breakout (s),Strokes,SPM'
+    'Length,Split,Cumulative,Breakout (s),Strokes,SPM,Underwater dist,Dist per stroke'
   ];
+  var csvSwim = 0, csvStrokes = 0;
   lengths.forEach(function(l) {
     cumMs += l.splitMs;
     lines.push([
@@ -594,11 +650,15 @@ function buildCSV() {
       fmt(cumMs),
       l.breakoutSec !== null ? l.breakoutSec.toFixed(2) : '',
       l.strokes,
-      l.spm !== null ? l.spm : ''
+      l.spm !== null ? l.spm : '',
+      l.uwDist != null ? l.uwDist : '',
+      l.dps != null ? l.dps.toFixed(2) : ''
     ].join(','));
+    if (l.dps != null) { csvSwim += poolLength() - l.uwDist; csvStrokes += l.strokes; }
   });
   lines.push('');
   lines.push('Final time,' + fmt(cumMs));
+  if (csvStrokes > 0) lines.push('Avg dist per stroke (' + unitLbl() + '),' + (csvSwim / csvStrokes).toFixed(2));
   return lines.join('\n');
 }
 
