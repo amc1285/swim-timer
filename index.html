@@ -146,7 +146,8 @@
     <div class="setup-row">
       <label for="sel-dist">Distance</label>
       <select id="sel-dist" onchange="setDist(this.value)">
-        <option value="50">50</option>
+        <option value="25">25</option>
+        <option value="50" selected>50</option>
         <option value="100">100</option>
         <option value="200">200</option>
         <option value="400">400 / 500 SCY</option>
@@ -265,12 +266,17 @@ var breakoutTime = null;
 var lengths = [];
 var spmChart = null;
 
-var DIST_MAP = { SCY: { 50:2, 100:4, 200:8, 400:20 }, LCM: { 50:1, 100:2, 200:4, 400:8 } };
+var DIST_MAP = { SCY: { 25:1, 50:2, 100:4, 200:8, 400:20 }, LCM: { 50:1, 100:2, 200:4, 400:8 } };
 
 function setCourse(c) {
   course = c;
   document.getElementById('btn-scy').className = (c==='SCY' ? 'active' : '');
   document.getElementById('btn-lcm').className = (c==='LCM' ? 'active' : '');
+  // A 25 is only possible in a 25-yard pool, so turn it off for LCM
+  var sel = document.getElementById('sel-dist');
+  var opt25 = sel.querySelector('option[value="25"]');
+  opt25.disabled = (c === 'LCM');
+  if (c === 'LCM' && sel.value === '25') { sel.value = '50'; setDist('50'); }
 }
 
 function setDist(v) {
@@ -308,7 +314,7 @@ function startRace() {
 
   var swimmer = document.getElementById('swimmer-name').value.trim();
   var stroke = document.getElementById('sel-stroke').value;
-  var label = (swimmer ? swimmer + ' — ' : '') + dist + ' ' + course + ' ' + stroke + ' (' + totalLengths + ' lengths)';
+  var label = (swimmer ? swimmer + ' — ' : '') + dist + ' ' + course + ' ' + stroke + ' (' + totalLengths + (totalLengths === 1 ? ' length)' : ' lengths)');
   document.getElementById('race-label').textContent = label;
 
   currentLength = 1; lengths = []; phase = 'bo';
