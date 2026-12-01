@@ -222,7 +222,7 @@
   <!-- TURN / FINISH BUTTONS -->
   <div id="wrap-turn" class="card hidden">
     <div class="btn-row">
-      <button class="btn-turn" onclick="tapTurn()">Turn</button>
+      <button class="btn-turn" id="btn-turn" onclick="tapTurn()">Turn</button>
       <button class="btn-finish hidden" id="btn-finish" onclick="finishRace()">Finish</button>
     </div>
   </div>
@@ -362,8 +362,9 @@ function tapBreakout() {
   var isLast = currentLength === totalLengths;
   if (isLast) {
     show('btn-finish');
-    if (totalLengths === 1) hide('wrap-turn');
+    hide('btn-turn');
   } else {
+    show('btn-turn');
     hide('btn-finish');
   }
 }
